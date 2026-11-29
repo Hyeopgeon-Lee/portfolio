@@ -30,10 +30,26 @@ const htmlEscape = (value = "") => String(value)
 
 const xmlEscape = (value = "") => htmlEscape(value);
 const jsonLd = (value) => JSON.stringify(value, null, 2).replaceAll("<", "\\u003c");
+const exhibitionLinks = JSON.parse(await readFile(path.join(ROOT, "data/exhibition-portfolio-links.json"), "utf8"));
+const exhibitionUrl = video => {
+  const match = exhibitionLinks.find(item => [item.graduateVideoId, item.practiceVideoId, item.representativeVideoId].includes(video.id));
+  return match ? `https://contest.k-bigdata.kr/${match.year}/projects/${match.slug}/` : "";
+};
 const categoryLabel = (category) => category === "graduate" ? "졸업작품" : "프로젝트실습";
 const archiveLabel = (video) => video.category === "graduate" ? "졸업작품" :
   video.uploadDate?.startsWith("2026") ? "프로젝트" : "프로젝트실습";
 
+function addDepartmentNavigation(source) {
+  return source.replace(/(<nav(?: class="hub-nav")? aria-label="주요 메뉴">)([\s\S]*?)(<\/nav>)/, (_, start, links, end) => {
+    const include = (href, label) => { if (!links.includes(`href="${href}"`)) links += `<a href="${href}">${label}</a>`; };
+    if (links.includes('href="/showcase/?category=graduate&amp;year=2026"')) {
+      include("/showcase/?category=practice&amp;year=2026", "2026 프로젝트");
+    }
+    include("https://ai.k-bigdata.kr/", "학과 홈페이지");
+    include("https://contest.k-bigdata.kr/2026/#projects", "작품전시회");
+    return start + links + end;
+  }).replace(/href="\/hub\.css(?:\?[^"]*)?"/g,'href="/hub.css?v=20261129-design"');
+}
 function updateArchiveNumbers(source, videos) {
   const graduates = videos.filter(v => v.category === "graduate").length;
   const practice = videos.length - graduates;
@@ -290,6 +306,7 @@ function videoPage(video, index, videos, titleSuffix) {
   const relatedStart = sameCategory.length ? index % sameCategory.length : 0;
   const related = [...sameCategory.slice(relatedStart), ...sameCategory.slice(0, relatedStart)].slice(0, 3);
   const stageTwin = projectStageTwin(video, videos);
+  const exhibition = exhibitionUrl(video);
   const graph = [
     {
       "@type": "WebPage",
@@ -372,14 +389,14 @@ function videoPage(video, index, videos, titleSuffix) {
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-WN99333WLX"></script>
     <script defer src="/analytics.js"></script>
     <script defer src="/admission.js"></script>
-    <link rel="stylesheet" href="/hub.css" />
+    <link rel="stylesheet" href="/hub.css?v=20261129-design" />
     <script type="application/ld+json">${jsonLd({ "@context": "https://schema.org", "@graph": graph })}</script>
   </head>
   <body>
     <a class="skip-link" href="#video">영상으로 바로가기</a>
     <header class="hub-header">
       <a class="hub-brand" href="/" aria-label="학과 포트폴리오 홈"><span class="hub-brand-mark">AI</span><span><strong>빅데이터소프트웨어공학과</strong><small>한국폴리텍대학 서울강서캠퍼스</small></span></a>
-      <nav class="hub-nav" aria-label="주요 메뉴"><a href="/">포트폴리오 홈</a><a href="/graduate/">졸업생 포트폴리오</a><a href="/showcase/" aria-current="page">시연영상</a></nav>
+      <nav class="hub-nav" aria-label="주요 메뉴"><a href="/">포트폴리오 홈</a><a href="/graduate/">졸업생 포트폴리오</a><a href="/showcase/" aria-current="page">시연영상</a><a href="https://ai.k-bigdata.kr/">학과 홈페이지</a><a href="https://contest.k-bigdata.kr/2026/#projects">작품전시회</a></nav>
       <a class="hub-header-link" href="https://www.kopo.ac.kr/kangseo/content.do?menu=321" data-admission-link target="_blank" rel="noopener noreferrer">입학 일정 확인 ↗</a>
     </header>
     <main id="video" class="video-watch-main">
@@ -399,7 +416,7 @@ function videoPage(video, index, videos, titleSuffix) {
         <div class="video-watch-frame">
           <iframe src="${privacyEmbedUrl(video.id)}" title="${htmlEscape(video.title)} 시연영상" loading="eager" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
         </div>
-        <div class="video-watch-actions"><a class="hub-button hub-button-primary" href="https://www.youtube.com/watch?v=${encodeURIComponent(video.id)}" target="_blank" rel="noopener">YouTube에서 보기 ↗</a><a class="hub-button hub-button-outline" href="/showcase/">전체 시연영상</a>${stageTwin ? `<a class="hub-button hub-button-outline" href="/videos/${encodeURIComponent(stageTwin.id)}/">${video.category === "graduate" ? "이전 프로젝트 영상 비교 ↗" : "최종 졸업작품 영상 비교 ↗"}</a>` : ""}</div>
+        <div class="video-watch-actions"><a class="hub-button hub-button-primary" href="https://www.youtube.com/watch?v=${encodeURIComponent(video.id)}" target="_blank" rel="noopener">YouTube에서 보기 ↗</a><a class="hub-button hub-button-outline" href="/showcase/">전체 시연영상</a>${exhibition ? `<a class="hub-button hub-button-outline" href="${htmlEscape(exhibition)}">작품전 상세 보기 →</a>` : ""}${stageTwin ? `<a class="hub-button hub-button-outline" href="/videos/${encodeURIComponent(stageTwin.id)}/">${video.category === "graduate" ? "이전 프로젝트 영상 비교 ↗" : "최종 졸업작품 영상 비교 ↗"}</a>` : ""}</div>
       </section>
 ${details ? `      <section class="video-details" aria-labelledby="video-details-title"><div class="video-details-heading"><p class="hub-kicker">PROJECT NOTES</p><h2 id="video-details-title">작품을 더 자세히<br />살펴보세요.</h2></div><div class="video-details-copy">${details}</div></section>\n` : ""}      <section class="video-related" aria-labelledby="related-title"><div class="hub-section-head compact"><div><p class="hub-kicker">MORE STUDENT WORK</p><h2 id="related-title">같은 분류의<br />다른 작품</h2></div></div><div class="video-related-grid">${relatedMarkup}</div></section>
       <section class="hub-cta"><p class="hub-kicker">FROM LEARNING TO BUILDING</p><h2>다음 작품의<br />주인공이 되어 보세요.</h2><p>AI·데이터·클라우드를 배우고 실제로 작동하는 소프트웨어로 완성합니다.</p><div class="hub-actions centered"><a class="hub-button hub-button-dark" href="https://ai.k-bigdata.kr/">학과 알아보기 ↗</a><a class="hub-button hub-button-outline" href="https://www.kopo.ac.kr/kangseo/content.do?menu=321" data-admission-link target="_blank" rel="noopener noreferrer">입학 일정 확인 ↗</a></div><p class="admission-summary"><strong data-admission="title">입학 안내</strong> · <span data-admission="countdown">공식 모집요강 확인</span><br><span data-admission="period"></span><br>면접 <span data-admission="interview">공식 안내 확인</span> · 최초 합격 발표 <span data-admission="result">공식 안내 확인</span></p><p data-admission-pending hidden></p></section>
@@ -511,7 +528,7 @@ function projectPage(project, index, projects) {
     <a class="skip-link" href="#project">프로젝트 내용으로 바로가기</a>
     <header class="site-header">
       <a class="brand" href="/" aria-label="학과 포트폴리오 홈"><span class="brand-mark">AI</span><span class="brand-text">빅데이터소프트웨어공학과<br />서울강서캠퍼스</span></a>
-      <nav aria-label="주요 메뉴"><a href="/">포트폴리오 홈</a><a href="/graduate/" aria-current="page">졸업생 포트폴리오</a><a href="/showcase/">시연영상</a></nav>
+      <nav aria-label="주요 메뉴"><a href="/">포트폴리오 홈</a><a href="/graduate/" aria-current="page">졸업생 포트폴리오</a><a href="/showcase/">시연영상</a><a href="https://ai.k-bigdata.kr/">학과 홈페이지</a><a href="https://contest.k-bigdata.kr/2026/#projects">작품전시회</a></nav>
       <a class="header-link" href="https://www.kopo.ac.kr/kangseo/content.do?menu=321" data-admission-link target="_blank" rel="noopener noreferrer">입학 일정 확인 ↗</a>
     </header>
     <main id="project" class="project-detail-main">
@@ -634,13 +651,13 @@ async function main() {
     await readFile(showcasePath, "utf8"),
     "<!-- SEO_VIDEO_CARDS_START -->",
     "<!-- SEO_VIDEO_CARDS_END -->",
-    orderedShowcaseVideos.map(video => cardMarkup(video, videos)).join("\n"),
+    orderedShowcaseVideos.map(video => cardMarkup(video, videos)).join("\n").replace(/^ +$/gm, ""),
   ), videos);
   const showcaseWithPending = replaceGeneratedBlock(
     showcase, "<!-- SEO_PENDING_2026_START -->", "<!-- SEO_PENDING_2026_END -->",
     pendingLinks.map(pendingYoutubeCard).join("\n"),
   );
-  await writeFile(showcasePath, pendingVisibility(showcaseWithPending).replaceAll("20261017-verified-3links", "20261019-split-2026"), "utf8");
+  await writeFile(showcasePath, addDepartmentNavigation(pendingVisibility(showcaseWithPending)).replaceAll("20261017-verified-3links", "20261019-split-2026"), "utf8");
 
   const graduatePath = path.join(ROOT, "graduate", "index.html");
   const graduate = replaceGeneratedBlock(
@@ -649,7 +666,7 @@ async function main() {
     "<!-- SEO_PROJECT_CARDS_END -->",
     projects.map(projectCardMarkup).join("\n"),
   );
-  await writeFile(graduatePath, graduate, "utf8");
+  await writeFile(graduatePath, addDepartmentNavigation(graduate), "utf8");
 
   const homePath = path.join(ROOT, "index.html");
   const home = updateArchiveNumbers(replaceGeneratedBlock(
@@ -673,7 +690,14 @@ async function main() {
     homeWithProjects, "<!-- SEO_PENDING_2026_START -->", "<!-- SEO_PENDING_2026_END -->",
     pendingLinks.map(pendingYoutubeCard).join("\n"),
   );
-  await writeFile(homePath, pendingVisibility(homeWithPending), "utf8");
+  await writeFile(homePath, addDepartmentNavigation(pendingVisibility(homeWithPending)), "utf8");
+
+  // Public summary is regenerated from the same filtered data as the archive.
+  const graduateCount = videos.filter(v => v.category === "graduate").length;
+  const summary = { schemaVersion: 1, totalVideos: videos.length, graduateVideos: graduateCount,
+    practiceVideos: videos.length - graduateCount,
+    graduate2026: videos.filter(is2026Graduation).length, practice2026: videos.filter(is2026Practice).length };
+  await writeFile(path.join(ROOT, "data/archive-summary.json"), JSON.stringify(summary, null, 2) + "\n", "utf8");
 
   const titleSuffixes = uniqueTitleSuffixes(videos);
   await mapLimit(videos, 16, async (video, index) => {

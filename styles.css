@@ -229,3 +229,14 @@ footer p:last-child { text-align: right; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* Keep the network accessible on archive and individual graduate project pages. */
+.site-header{background:#041225;grid-template-columns:auto minmax(0,1fr) auto;gap:1rem}
+.site-header .brand-mark{background:#ccff45;border-radius:11px 11px 11px 2px}
+.site-header nav{gap:0 1rem;flex-wrap:wrap;justify-content:center}
+.site-header nav a{display:inline-flex;align-items:center;min-height:44px;color:#e5eaf2}
+@media(max-width:1080px){
+ .site-header{position:relative;grid-template-columns:minmax(0,1fr) auto;padding-block:.65rem}
+ .site-header nav{display:flex;grid-column:1/-1;grid-row:2;justify-content:flex-start;border-top:1px solid #ffffff25;gap:0 .8rem}
+ .site-header .header-link{grid-column:2;grid-row:1}
+}

@@ -52,3 +52,19 @@ for(const [early, final] of twins) {
   assert.ok(entry.includes('href="/videos/' + final + '/"'), "Graduation twin link missing for " + early);
 }
 console.log("2026 practice order and early/final video links verified in archive and homepage.");
+
+// Every displayed stage links only to the corresponding published exhibition work.
+const summary = JSON.parse(await read("data/archive-summary.json"));
+const unavailable = new Set(JSON.parse(await read("data/unavailable-videos.json")).map(v=>v.id));
+const published = videos.filter(v=>!unavailable.has(v.id));
+assert.equal(summary.totalVideos,published.length);
+assert.equal(summary.totalVideos,summary.graduateVideos+summary.practiceVideos);
+const exhibitionLinks = JSON.parse(await read("data/exhibition-portfolio-links.json"));
+for(const link of exhibitionLinks){
+  for(const id of [link.graduateVideoId,link.practiceVideoId].filter(Boolean)){
+    if(!published.some(v=>v.id===id))continue;
+    const watch=await read(`videos/${id}/index.html`);
+    assert.ok(watch.includes(`https://contest.k-bigdata.kr/${link.year}/projects/${link.slug}/`));
+  }
+}
+console.log("Public summary and cross-site exhibition links verified.");
